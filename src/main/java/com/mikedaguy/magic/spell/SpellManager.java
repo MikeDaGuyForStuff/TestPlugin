@@ -37,7 +37,7 @@ public class SpellManager {
      */
     public void registerCombatSpells(DuelManager duelManager) {
         register(new LightningRodSpell(duelManager));
-        register(new FireballSpell(duelManager));
+        register(new FireballSpell());
     }
 
     private void register(Spell spell) {

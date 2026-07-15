@@ -61,18 +61,6 @@ public class DuelManager implements Listener {
         return activeDuels.get(player.getUniqueId());
     }
 
-    public Player getOpponent(Player player) {
-        Duel duel = getDuel(player);
-        if (duel == null) return null;
-        UUID opponentId = duel.getOpponent(player.getUniqueId());
-        return opponentId != null ? Bukkit.getPlayer(opponentId) : null;
-    }
-
-    public boolean areOpponents(Player a, Player b) {
-        Duel duel = getDuel(a);
-        return duel != null && duel.contains(b.getUniqueId());
-    }
-
     public void challenge(Player challenger, Player target) {
         if (challenger.equals(target)) {
             challenger.sendMessage("§cYou can't duel yourself.");
