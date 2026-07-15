@@ -55,10 +55,6 @@
             <id>papermc-repo</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
         </repository>
-        <repository>
-            <id>multiverse-repo</id>
-            <url>https://repo.onarandombox.com/content/groups/public/</url>
-        </repository>
     </repositories>
 
     <dependencies>
@@ -68,11 +64,15 @@
             <version>[26.1.2.build,)</version>
             <scope>provided</scope>
         </dependency>
-        <dependency>
-            <groupId>org.mvplugins.multiverse.core</groupId>
-            <artifactId>multiverse-core</artifactId>
-            <version>5.7.2</version>
-            <scope>provided</scope>
-        </dependency>
     </dependencies>
+
+    <!--
+        Multiverse-Core (softdepend in plugin.yml) is intentionally NOT a Maven
+        dependency here. MultiverseHook talks to it purely via reflection at
+        runtime, since Multiverse-Core's published artifact doesn't cleanly
+        expose its vavr dependency on the compile classpath. This avoids that
+        entirely while still getting Multiverse-aware arena spawns when it's
+        installed on the server.
+    -->
+
 </project>
