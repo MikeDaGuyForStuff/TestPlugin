@@ -6,6 +6,7 @@ import com.mikedaguy.magic.duel.DuelManager;
 import com.mikedaguy.magic.spell.Spell;
 import com.mikedaguy.magic.spell.SpellListener;
 import com.mikedaguy.magic.spell.SpellManager;
+import com.mikedaguy.magic.spell.SpellMenu;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -49,6 +50,7 @@ public final class Magic extends JavaPlugin implements TabCompleter {
         spellManager.registerCombatSpells(duelManager);
 
         getServer().getPluginManager().registerEvents(new SpellListener(playerManager, spellManager, duelManager), this);
+        getServer().getPluginManager().registerEvents(new SpellMenu(playerManager, spellManager), this);
         getServer().getPluginManager().registerEvents(new PlayerConnectionListener(playerManager, duelManager), this);
         getServer().getPluginManager().registerEvents(duelManager, this);
 
@@ -182,7 +184,14 @@ public final class Magic extends JavaPlugin implements TabCompleter {
         }
         if (args.length != 1) {
             String available = spellManager.getSpells().stream().map(Spell::getId).collect(Collectors.joining(", "));
-            player.sendMessage("§cUsage: /getspell <id>. Available: " + available);
+            player.sendMessage("§cUsage: /getspell <id|all>. Available: " + available);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("all")) {
+            for (Spell spell : spellManager.getSpells()) {
+                player.getInventory().addItem(spellManager.createItem(spell));
+            }
+            player.sendMessage("§aYou received the full spell kit - press F to open the spellbook menu, or right-click a staff to cast it!");
             return true;
         }
         Spell spell = spellManager.getSpell(args[0].toLowerCase());
@@ -327,6 +336,7 @@ public final class Magic extends JavaPlugin implements TabCompleter {
                 break;
             case "getspell":
                 if (args.length == 1) {
+                    options.add("all");
                     for (Spell spell : spellManager.getSpells()) {
                         options.add(spell.getId());
                     }

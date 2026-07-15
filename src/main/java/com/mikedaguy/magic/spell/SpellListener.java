@@ -47,18 +47,7 @@ public class SpellListener implements Listener {
             return;
         }
 
-        if (spellManager.isOnCooldown(player, spell)) {
-            player.sendMessage("§cThat spell is on cooldown for " + spellManager.getRemainingCooldownSeconds(player, spell) + "s.");
-            return;
-        }
-
-        if (!magicPlayer.consumeMana(spell.getManaCost())) {
-            player.sendMessage("§cNot enough mana! (" + (int) magicPlayer.getMana() + "/" + (int) magicPlayer.getMaxMana() + ")");
-            return;
-        }
-
-        spellManager.setCooldown(player, spell);
-        spell.cast(player, magicPlayer);
+        spellManager.attemptCast(player, magicPlayer, spell);
     }
 
     @EventHandler

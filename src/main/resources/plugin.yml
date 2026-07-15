@@ -23,8 +23,8 @@ commands:
     permission: magic.command.setmana
     permission-message: You don't have permission to use this command.
   getspell:
-    description: Gives the player a spell staff (lightning, fireball, heal, blink, shield).
-    usage: /getspell <id>
+    description: Gives the player a spell staff, or the full kit with "all" (lightning, fireball, heal, blink, shield).
+    usage: /getspell <id|all>
     permission: magic.command.getspell
     permission-message: You don't have permission to use this command.
   duel:
