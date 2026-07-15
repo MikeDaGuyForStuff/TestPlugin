@@ -1,0 +1,53 @@
+name: Magic
+version: '${version}'
+
+main: com.mikedaguy.magic.Magic
+api-version: '26.1.2'
+load: POSTWORLD
+softdepend: ['Multiverse-Core']
+
+commands:
+  magicstats:
+    description: Displays your current custom health and mana.
+    usage: /magicstats
+    permission: magic.command.magicstats
+    permission-message: You don't have permission to use this command.
+  sethealth:
+    description: Sets a player's custom health.
+    usage: /sethealth <player> <amount>
+    permission: magic.command.sethealth
+    permission-message: You don't have permission to use this command.
+  setmana:
+    description: Sets a player's mana.
+    usage: /setmana <player> <amount>
+    permission: magic.command.setmana
+    permission-message: You don't have permission to use this command.
+  getspell:
+    description: Gives the player a spell staff (lightning, fireball, heal, blink, shield).
+    usage: /getspell <id>
+    permission: magic.command.getspell
+    permission-message: You don't have permission to use this command.
+  duel:
+    description: Challenge a player to a duel, or accept/deny a pending challenge.
+    usage: /duel <player|accept|deny>
+    permission: magic.command.duel
+    permission-message: You don't have permission to use this command.
+  duelarena:
+    description: Manage duel arenas.
+    usage: /duelarena <create|remove|setspawn1|setspawn2|list> [name] [world]
+    permission: magic.command.duelarena
+    permission-message: You don't have permission to use this command.
+
+permissions:
+  magic.command.magicstats:
+    default: true
+  magic.command.getspell:
+    default: true
+  magic.command.duel:
+    default: true
+  magic.command.sethealth:
+    default: op
+  magic.command.setmana:
+    default: op
+  magic.command.duelarena:
+    default: op
