@@ -1,7 +1,6 @@
 package com.mikedaguy.magic.spell;
 
 import com.mikedaguy.magic.MagicPlayer;
-import com.mikedaguy.magic.duel.DuelManager;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.SmallFireball;
@@ -15,12 +14,6 @@ public class FireballSpell implements Spell {
 
     public static final double DAMAGE = 18.0;
     private static final double LAUNCH_SPEED = 1.5;
-
-    private final DuelManager duelManager;
-
-    public FireballSpell(DuelManager duelManager) {
-        this.duelManager = duelManager;
-    }
 
     @Override
     public String getId() {
@@ -44,8 +37,7 @@ public class FireballSpell implements Spell {
         if (meta != null) {
             meta.setDisplayName("§6Fireball Staff");
             List<String> lore = new ArrayList<>();
-            lore.add("§7Launches a fireball at your duel opponent.");
-            lore.add("§7Only harms players you're currently dueling.");
+            lore.add("§7Launches a fireball at whoever you're aiming at.");
             meta.setLore(lore);
             staff.setItemMeta(meta);
         }
@@ -54,10 +46,6 @@ public class FireballSpell implements Spell {
 
     @Override
     public void cast(Player caster, MagicPlayer casterData) {
-        if (!duelManager.isDueling(caster)) {
-            caster.sendMessage("§cYou can only use the Fireball Staff while dueling.");
-            return;
-        }
         SmallFireball fireball = caster.launchProjectile(SmallFireball.class,
                 caster.getEyeLocation().getDirection().multiply(LAUNCH_SPEED));
         fireball.setIsIncendiary(false);

@@ -20,6 +20,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 public final class Magic extends JavaPlugin implements TabCompleter {
@@ -32,6 +33,9 @@ public final class Magic extends JavaPlugin implements TabCompleter {
     private ArenaManager arenaManager;
     private SpellManager spellManager;
     private DuelManager duelManager;
+
+    // Lets zombies count as valid fireball targets, so spells can be solo-tested without a second player online.
+    private final AtomicBoolean treatZombiesAsPlayers = new AtomicBoolean(true);
 
     @Override
     public void onEnable() {
@@ -49,12 +53,13 @@ public final class Magic extends JavaPlugin implements TabCompleter {
         duelManager = new DuelManager(this, playerManager, arenaManager, spellManager);
         spellManager.registerCombatSpells(duelManager);
 
-        getServer().getPluginManager().registerEvents(new SpellListener(playerManager, spellManager, duelManager), this);
+        getServer().getPluginManager().registerEvents(
+                new SpellListener(playerManager, spellManager, duelManager, treatZombiesAsPlayers), this);
         getServer().getPluginManager().registerEvents(new SpellMenu(playerManager, spellManager), this);
         getServer().getPluginManager().registerEvents(new PlayerConnectionListener(playerManager, duelManager), this);
         getServer().getPluginManager().registerEvents(duelManager, this);
 
-        for (String command : new String[]{"duel", "duelarena", "getspell"}) {
+        for (String command : new String[]{"duel", "duelarena", "getspell", "magictoggle"}) {
             if (getCommand(command) != null) {
                 getCommand(command).setTabCompleter(this);
             }
@@ -96,6 +101,8 @@ public final class Magic extends JavaPlugin implements TabCompleter {
                 return handleDuel(sender, args);
             case "duelarena":
                 return handleDuelArena(sender, args);
+            case "magictoggle":
+                return handleMagicToggle(sender, args);
             default:
                 return false;
         }
@@ -311,6 +318,22 @@ public final class Magic extends JavaPlugin implements TabCompleter {
         }
     }
 
+    private boolean handleMagicToggle(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("magic.command.magictoggle")) {
+            sender.sendMessage("§cYou don't have permission to use this command.");
+            return true;
+        }
+        if (args.length != 1 || !args[0].equalsIgnoreCase("zombies")) {
+            sender.sendMessage("§cUsage: /magictoggle zombies");
+            return true;
+        }
+        boolean nowEnabled = treatZombiesAsPlayers.updateAndGet(current -> !current);
+        sender.sendMessage(nowEnabled
+                ? "§aZombies will now be treated as valid fireball targets."
+                : "§7Zombies will no longer be treated as valid fireball targets.");
+        return true;
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> options = new ArrayList<>();
@@ -340,6 +363,11 @@ public final class Magic extends JavaPlugin implements TabCompleter {
                     for (Spell spell : spellManager.getSpells()) {
                         options.add(spell.getId());
                     }
+                }
+                break;
+            case "magictoggle":
+                if (args.length == 1) {
+                    options.add("zombies");
                 }
                 break;
             default:

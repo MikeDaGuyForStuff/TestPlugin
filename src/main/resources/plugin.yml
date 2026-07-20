@@ -37,6 +37,11 @@ commands:
     usage: /duelarena <create|remove|setspawn1|setspawn2|list> [name] [world]
     permission: magic.command.duelarena
     permission-message: You don't have permission to use this command.
+  magictoggle:
+    description: Toggles debug settings, e.g. treating zombies as valid fireball targets.
+    usage: /magictoggle zombies
+    permission: magic.command.magictoggle
+    permission-message: You don't have permission to use this command.
 
 permissions:
   magic.command.magicstats:
@@ -50,4 +55,6 @@ permissions:
   magic.command.setmana:
     default: op
   magic.command.duelarena:
+    default: op
+  magic.command.magictoggle:
     default: op
