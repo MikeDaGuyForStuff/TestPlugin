@@ -2,6 +2,8 @@ package com.mikedaguy.magic.spell;
 
 import com.mikedaguy.magic.MagicPlayer;
 import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -19,13 +21,13 @@ public class HealSpell implements Spell {
     }
 
     @Override
-    public double getManaCost() {
-        return 20.0;
+    public int getHitCost() {
+        return 1;
     }
 
     @Override
     public long getCooldownMillis() {
-        return 8000L;
+        return 1500L;
     }
 
     @Override
@@ -36,6 +38,7 @@ public class HealSpell implements Spell {
             meta.setDisplayName("§dHealing Staff");
             List<String> lore = new ArrayList<>();
             lore.add("§7Restores 25 health to yourself.");
+            lore.add("§6Costs 1 hit charge §7(land a hit to earn one).");
             meta.setLore(lore);
             staff.setItemMeta(meta);
         }
@@ -47,5 +50,9 @@ public class HealSpell implements Spell {
         casterData.setCustomHealth(casterData.getCustomHealth() + HEAL_AMOUNT);
         caster.sendMessage("§dYou feel a soothing warmth. Health: "
                 + (int) casterData.getCustomHealth() + "/" + (int) casterData.getMaxCustomHealth());
+
+        caster.getWorld().spawnParticle(Particle.HEART, caster.getLocation().add(0, 1, 0), 12, 0.5, 0.5, 0.5, 0.0);
+        caster.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, caster.getLocation().add(0, 1, 0), 20, 0.5, 0.7, 0.5, 0.0);
+        caster.getWorld().playSound(caster.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.8f);
     }
 }

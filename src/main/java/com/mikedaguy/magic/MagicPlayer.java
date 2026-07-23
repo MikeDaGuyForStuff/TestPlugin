@@ -7,17 +7,17 @@ public class MagicPlayer {
     private Player player;
     private double customHealth;
     private double maxCustomHealth;
-    private double mana;
-    private double maxMana;
+    // Earned by landing spell hits on an opponent (see DuelManager#applyDamage), spent to
+    // cast utility spells like heal and blink. Replaces the old passive mana system:
+    // attack/defense spells are free (cooldown-gated only), utility casts must be earned.
+    private int hitCharges = 0;
     private long shieldExpiryMillis = 0L;
     private static final double SHIELD_DAMAGE_REDUCTION = 0.5;
 
-    public MagicPlayer(Player player, double customHealth, double maxCustomHealth, double mana, double maxMana) {
+    public MagicPlayer(Player player, double customHealth, double maxCustomHealth) {
         this.player = player;
         this.customHealth = customHealth;
         this.maxCustomHealth = maxCustomHealth;
-        this.mana = mana;
-        this.maxMana = maxMana;
     }
 
     public Player getPlayer() {
@@ -36,51 +36,32 @@ public class MagicPlayer {
         return maxCustomHealth;
     }
 
-    public void setMaxCustomHealth(double maxCustomHealth) {
-        this.maxCustomHealth = maxCustomHealth;
-        if (customHealth > maxCustomHealth) {
-            customHealth = maxCustomHealth;
-        }
+    public int getHitCharges() {
+        return hitCharges;
     }
 
-    public double getMana() {
-        return mana;
+    public void setHitCharges(int hitCharges) {
+        this.hitCharges = Math.max(0, hitCharges);
     }
 
-    public void setMana(double mana) {
-        this.mana = Math.max(0, Math.min(mana, maxMana));
+    public void addHitCharge() {
+        this.hitCharges++;
     }
 
-    public double getMaxMana() {
-        return maxMana;
-    }
-
-    public void setMaxMana(double maxMana) {
-        this.maxMana = maxMana;
-        if (mana > maxMana) {
-            mana = maxMana;
-        }
-    }
-
-    public void takeDamage(double amount) {
-        this.customHealth -= amount;
-        if (this.customHealth <= 0) {
-            this.customHealth = 0;
-            // Handle player death here if needed, or let Bukkit's damage system handle it
-            // For now, we'll just set health to 0.
-        }
-    }
-
-    public boolean consumeMana(double amount) {
-        if (this.mana >= amount) {
-            this.mana -= amount;
+    /**
+     * Spends the given number of hit charges. Returns false (spending nothing) if the
+     * player hasn't earned enough yet.
+     */
+    public boolean consumeHitCharges(int amount) {
+        if (this.hitCharges >= amount) {
+            this.hitCharges -= amount;
             return true;
         }
         return false;
     }
 
-    public void regenerateMana(double amount) {
-        this.mana = Math.min(this.mana + amount, this.maxMana);
+    private void takeDamage(double amount) {
+        this.customHealth = Math.max(0, this.customHealth - amount);
     }
 
     public void applyShield(long durationMillis) {
@@ -103,7 +84,7 @@ public class MagicPlayer {
 
     public void resetForDuel() {
         this.customHealth = this.maxCustomHealth;
-        this.mana = this.maxMana;
+        this.hitCharges = 0;
         this.shieldExpiryMillis = 0L;
     }
 }

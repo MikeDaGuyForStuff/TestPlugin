@@ -2,13 +2,13 @@ name: Magic
 version: '${version}'
 
 main: com.mikedaguy.magic.Magic
-api-version: '26.1.2'
+api-version: '26.2'
 load: POSTWORLD
-softdepend: ['Multiverse-Core']
+softdepend: ['Multiverse-Core', 'BetterModel']
 
 commands:
   magicstats:
-    description: Displays your current custom health and mana.
+    description: Displays your current custom health and hit charges.
     usage: /magicstats
     permission: magic.command.magicstats
     permission-message: You don't have permission to use this command.
@@ -18,8 +18,8 @@ commands:
     permission: magic.command.sethealth
     permission-message: You don't have permission to use this command.
   setmana:
-    description: Sets a player's mana.
-    usage: /setmana <player> <amount>
+    description: Sets a player's hit charges (the resource earned by landing hits, spent on heal/blink).
+    usage: /setmana <player> <hitCharges>
     permission: magic.command.setmana
     permission-message: You don't have permission to use this command.
   getspell:
@@ -42,6 +42,44 @@ commands:
     usage: /magictoggle zombies
     permission: magic.command.magictoggle
     permission-message: You don't have permission to use this command.
+  duelnpc:
+    description: Summons an NPC that queues right-clicking players into automatic duels for an arena, cloning new instances of it on demand.
+    usage: /duelnpc summon <arenaName>
+    permission: magic.command.duelnpc
+    permission-message: You don't have permission to use this command.
+  leaderboard:
+    description: Shows the top duelists by wins.
+    usage: /leaderboard
+    permission: magic.command.leaderboard
+    permission-message: You don't have permission to use this command.
+  magicmodels:
+    description: Converts Blockbench armature rigs in BetterModel's models folder into importable groups, then reloads BetterModel.
+    usage: /magicmodels
+    permission: magic.command.magicmodels
+    permission-message: You don't have permission to use this command.
+  logo:
+    description: Spawns a flat logo display centered on you, facing your look direction, at any size - or removes nearby ones.
+    usage: /logo <name|remove> [sizeInBlocks]
+    permission: magic.command.logo
+    permission-message: You don't have permission to use this command.
+  daily:
+    description: Admin/testing shortcut that opens the daily chest without the physical chest.
+    usage: /daily
+    permission: magic.command.daily
+    permission-message: Find the daily chest in the lobby and right-click it!
+  cosmetics:
+    description: Opens the cosmetics menu - equip lobby hats you've won from daily chests.
+    usage: /cosmetics
+  dailychest:
+    description: Places (or removes) the physical daily chest players right-click to claim rewards.
+    usage: /dailychest [remove]
+    permission: magic.command.dailychest
+    permission-message: You don't have permission to use this command.
+  dailytime:
+    description: Shows or sets how long players wait between daily chests (e.g. 30s, 15m, 6h, 2d).
+    usage: /dailytime [duration]
+    permission: magic.command.dailytime
+    permission-message: You don't have permission to use this command.
 
 permissions:
   magic.command.magicstats:
@@ -57,4 +95,21 @@ permissions:
   magic.command.duelarena:
     default: op
   magic.command.magictoggle:
+    default: op
+  magic.command.duelnpc:
+    default: op
+  magic.command.leaderboard:
+    default: true
+  magic.command.magicmodels:
+    default: op
+  magic.build:
+    description: Allows breaking/placing blocks and keeping a non-adventure gamemode. Grant to builders via LuckPerms.
+    default: false
+  magic.command.logo:
+    default: op
+  magic.command.daily:
+    default: op
+  magic.command.dailychest:
+    default: op
+  magic.command.dailytime:
     default: op

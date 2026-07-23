@@ -8,7 +8,12 @@ public interface Spell {
 
     String getId();
 
-    double getManaCost();
+    /**
+     * How many hit charges casting this costs. Charges are earned by landing spell hits on
+     * an opponent; attack/defense spells cost 0 (cooldown-gated only), utility spells like
+     * heal and blink cost charges so they must be earned mid-fight.
+     */
+    int getHitCost();
 
     long getCooldownMillis();
 

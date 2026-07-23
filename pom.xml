@@ -12,7 +12,7 @@
     <name>magic</name>
 
     <properties>
-        <java.version>25</java.version>
+        <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -61,8 +61,23 @@
         <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
-            <version>[26.1.2.build,)</version>
+            <version>[26.2,)</version>
             <scope>provided</scope>
+        </dependency>
+        <!--
+            BetterModel isn't published to any Maven repository, so this points directly at
+            the jar copied into libs/ (matching the exact build installed on the test server).
+            provided scope: it must already be installed as its own plugin at runtime - we
+            never shade it into our jar. WizardModelManager is the only class that touches
+            its API, and Magic.java only constructs it if the BetterModel plugin is actually
+            detected running, so this plugin still works fine with BetterModel absent.
+        -->
+        <dependency>
+            <groupId>kr.toxicity.model</groupId>
+            <artifactId>bettermodel-api</artifactId>
+            <version>3.3.0</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/libs/bettermodel-3.3.0-paper.jar</systemPath>
         </dependency>
     </dependencies>
 

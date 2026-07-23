@@ -17,8 +17,7 @@ public class PlayerManager {
     public void addMagicPlayer(Player player) {
         // Default values for new players
         double defaultHealth = 100.0;
-        double defaultMana = 50.0;
-        magicPlayers.put(player.getUniqueId(), new MagicPlayer(player, defaultHealth, defaultHealth, defaultMana, defaultMana));
+        magicPlayers.put(player.getUniqueId(), new MagicPlayer(player, defaultHealth, defaultHealth));
     }
 
     public void removeMagicPlayer(Player player) {

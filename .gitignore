@@ -19,6 +19,9 @@ out/
 
 # Package Files #
 *.jar
+# Except: local third-party jars the build depends on directly (pom.xml system-scope deps
+# point at these exact paths - unlike build output, these are inputs the build needs).
+!libs/*.jar
 *.war
 *.nar
 *.ear

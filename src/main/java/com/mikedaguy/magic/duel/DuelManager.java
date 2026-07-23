@@ -6,7 +6,9 @@ import com.mikedaguy.magic.arena.Arena;
 import com.mikedaguy.magic.arena.ArenaManager;
 import com.mikedaguy.magic.spell.Spell;
 import com.mikedaguy.magic.spell.SpellManager;
+import com.mikedaguy.magic.wizardmodel.WizardModelManager;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -18,19 +20,34 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public class DuelManager implements Listener {
 
     private static final long CHALLENGE_TIMEOUT_TICKS = 30L * 20L;
+    private static final long DUEL_CONCLUSION_DELAY_TICKS = 5L * 20L;
+
+    // BetterModel models shown for the duration of a match only, one per side, so the two
+    // duelists are visually distinguishable - independent of whatever robe/cloak either of
+    // them normally has equipped (own WizardModelManager slot, cleared in finishDuel).
+    private static final String DUEL_MODEL_SLOT = "duel";
+    private static final String DUEL_MODEL_PLAYER1 = "cloack_cloack1";
+    private static final String DUEL_MODEL_PLAYER2 = "cloack_cloack2";
 
     private final JavaPlugin plugin;
     private final PlayerManager playerManager;
     private final ArenaManager arenaManager;
     private final SpellManager spellManager;
+    private final WizardModelManager wizardModelManager;
 
     // target UUID -> challenger UUID
     private final Map<UUID, UUID> incomingChallenges = new HashMap<>();
@@ -46,19 +63,51 @@ public class DuelManager implements Listener {
     // player UUID -> snapshot to restore next time they log back in, if they quit mid-duel
     private final Map<UUID, PlayerSnapshot> pendingRejoinRestore = new HashMap<>();
 
-    public DuelManager(JavaPlugin plugin, PlayerManager playerManager, ArenaManager arenaManager, SpellManager spellManager) {
+    // Players whose duel has been decided but not yet cleaned up (the few seconds between a
+    // kill and finishDuel) - casting is locked for them so the winner can't keep firing
+    // spells at the defeated player or around the arena after the round is over.
+    private final Set<UUID> castingLocked = new HashSet<>();
+
+    // notified (with the finished Duel) whenever a duel wraps up, win/loss/forfeit alike -
+    // lets other systems (e.g. the NPC arena queue) know an arena instance is free again
+    private final List<Consumer<Duel>> duelEndListeners = new ArrayList<>();
+
+    // notified with (winnerId, loserId) only when a duel actually resolved to a winner -
+    // lets systems like the leaderboard record a result without caring about arena bookkeeping
+    private final List<BiConsumer<UUID, UUID>> duelResultListeners = new ArrayList<>();
+
+
+    public DuelManager(JavaPlugin plugin, PlayerManager playerManager, ArenaManager arenaManager,
+                        SpellManager spellManager, WizardModelManager wizardModelManager) {
         this.plugin = plugin;
         this.playerManager = playerManager;
         this.arenaManager = arenaManager;
         this.spellManager = spellManager;
+        this.wizardModelManager = wizardModelManager;
     }
 
     public boolean isDueling(Player player) {
         return activeDuels.containsKey(player.getUniqueId());
     }
 
+    /**
+     * True while the player's duel has been decided but not yet cleaned up - spells are
+     * disabled in that window (checked by SpellManager#attemptCast).
+     */
+    public boolean isCastingLocked(Player player) {
+        return castingLocked.contains(player.getUniqueId());
+    }
+
     public Duel getDuel(Player player) {
         return activeDuels.get(player.getUniqueId());
+    }
+
+    public void onDuelEnd(Consumer<Duel> listener) {
+        duelEndListeners.add(listener);
+    }
+
+    public void onDuelResult(BiConsumer<UUID, UUID> listener) {
+        duelResultListeners.add(listener);
     }
 
     public void challenge(Player challenger, Player target) {
@@ -145,7 +194,23 @@ public class DuelManager implements Listener {
         }
     }
 
-    private void startDuel(Player p1, Player p2, Arena arena) {
+    /**
+     * Starts a duel directly in the given arena, bypassing the challenge/accept flow.
+     * Used by the challenge-based /duel accept path, and by the NPC arena queue once
+     * it has paired up two waiting players in the same arena instance.
+     */
+    public void startDuel(Player p1, Player p2, Arena arena) {
+        startDuel(p1, p2, arena, Map.of());
+    }
+
+    /**
+     * Same as startDuel(p1, p2, arena), but lets a caller supply an already-captured
+     * PlayerSnapshot for a player instead of capturing their current inventory. The NPC
+     * arena queue uses this for a player who was snapshotted (and emptied out) back when
+     * they first joined the queue, so their true pre-queue inventory - not their empty
+     * queue-waiting inventory - is what gets restored once the duel ends.
+     */
+    public void startDuel(Player p1, Player p2, Arena arena, Map<UUID, PlayerSnapshot> preCapturedSnapshots) {
         World world = arenaManager.resolveWorld(arena);
         if (world == null) {
             p1.sendMessage("§cArena world '" + arena.getWorldName() + "' is not loaded.");
@@ -155,8 +220,8 @@ public class DuelManager implements Listener {
 
         arena.setInUse(true);
         Duel duel = new Duel(p1.getUniqueId(), p2.getUniqueId(), arena);
-        duel.putSnapshot(p1.getUniqueId(), PlayerSnapshot.capture(p1));
-        duel.putSnapshot(p2.getUniqueId(), PlayerSnapshot.capture(p2));
+        duel.putSnapshot(p1.getUniqueId(), preCapturedSnapshots.getOrDefault(p1.getUniqueId(), PlayerSnapshot.capture(p1)));
+        duel.putSnapshot(p2.getUniqueId(), preCapturedSnapshots.getOrDefault(p2.getUniqueId(), PlayerSnapshot.capture(p2)));
         activeDuels.put(p1.getUniqueId(), duel);
         activeDuels.put(p2.getUniqueId(), duel);
 
@@ -175,7 +240,18 @@ public class DuelManager implements Listener {
                 p.getInventory().addItem(spellManager.createItem(spell));
             }
             spellManager.clearCooldowns(p);
+            // Vanilla damage (fall, fire, melee, etc.) is blocked entirely - only the custom
+            // health system tracked in MagicPlayer should ever move while a duel is active.
+            p.setInvulnerable(true);
             p.sendMessage("§bThe duel has begun! Fight " + (p == p1 ? p2.getName() : p1.getName()) + "!");
+        }
+
+        // Attach models AFTER the spell kit is in the inventory: the model's item bones
+        // (ri_/li_) sample the wearer's held item when the model spawns, so attaching
+        // first would capture an empty hand.
+        if (wizardModelManager != null) {
+            wizardModelManager.setModel(p1, DUEL_MODEL_SLOT, DUEL_MODEL_PLAYER1);
+            wizardModelManager.setModel(p2, DUEL_MODEL_SLOT, DUEL_MODEL_PLAYER2);
         }
     }
 
@@ -193,24 +269,44 @@ public class DuelManager implements Listener {
         attacker.sendMessage("§aYou hit " + victim.getName() + " for " + (int) dealt
                 + "! Their health: " + (int) victimData.getCustomHealth() + "/" + (int) victimData.getMaxCustomHealth());
 
+        // Landing a hit earns the attacker a hit charge, the currency for utility spells
+        // (heal, blink) - see SpellManager#attemptCast.
+        MagicPlayer attackerData = playerManager.getMagicPlayer(attacker);
+        if (attackerData != null) {
+            attackerData.addHitCharge();
+            attacker.sendMessage("§6+1 hit charge! (§e" + attackerData.getHitCharges() + "§6)");
+        }
+
         if (victimData.getCustomHealth() <= 0) {
             Duel duel = getDuel(victim);
             if (duel != null && duel.contains(attacker.getUniqueId())) {
-                pendingRespawnWinner.put(victim.getUniqueId(), attacker.getUniqueId());
-                pendingRespawnDuel.put(victim.getUniqueId(), duel);
+                // Duelists are invulnerable, so their real health never actually reaches 0 -
+                // conclude the duel directly instead of forcing a death/respawn cycle.
+                beginDuelConclusion(duel, attacker.getUniqueId(), victim);
+            } else {
+                // No duel to protect (e.g. open-world spell combat) - let a real death happen.
+                victim.setHealth(0.0);
             }
-            victim.setHealth(0.0);
         }
     }
 
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getEntity();
-        if (!isDueling(victim)) return;
+        Duel duel = getDuel(victim);
+        if (duel == null) return;
 
         event.getDrops().clear();
         event.setDroppedExp(0);
         event.setDeathMessage(null);
+
+        // Duelists are invulnerable and custom-health losses now end the duel directly via
+        // applyDamage, so a dueling player should never actually reach this event. If one
+        // somehow still does (e.g. void damage bypassing invulnerability), fall back to
+        // declaring their opponent the winner on respawn rather than leaving the duel stuck.
+        UUID winnerId = duel.getOpponent(victim.getUniqueId());
+        pendingRespawnWinner.put(victim.getUniqueId(), winnerId);
+        pendingRespawnDuel.put(victim.getUniqueId(), duel);
     }
 
     @EventHandler
@@ -250,6 +346,29 @@ public class DuelManager implements Listener {
     }
 
     /**
+     * Kicks off a win by custom-health depletion: the loser is dropped into spectator mode
+     * immediately (rather than dying) and the winner is told they've won, then both are
+     * actually restored and sent back to their pre-duel state a few seconds later via
+     * finishDuel. isDueling()/arena.isInUse() stay true for that whole window, so nothing
+     * else (matchmaking, the NPC queue) treats this arena as free until it's truly done.
+     */
+    private void beginDuelConclusion(Duel duel, UUID winnerId, Player loser) {
+        // The round is decided - no more spells from either side while the arena winds down.
+        castingLocked.add(duel.getPlayer1());
+        castingLocked.add(duel.getPlayer2());
+
+        loser.setGameMode(GameMode.SPECTATOR);
+        loser.sendMessage("§cYou lost the duel! Returning to the lobby shortly...");
+
+        Player winner = Bukkit.getPlayer(winnerId);
+        if (winner != null) {
+            winner.sendMessage("§aYou won the duel! Returning to the lobby shortly...");
+        }
+
+        Bukkit.getScheduler().runTaskLater(plugin, () -> finishDuel(duel, winnerId), DUEL_CONCLUSION_DELAY_TICKS);
+    }
+
+    /**
      * Restores inventory/location/gamemode for both duelists, frees the arena, and clears duel state.
      * Safe to call once per duel; subsequent calls for the same duel are no-ops.
      */
@@ -260,8 +379,14 @@ public class DuelManager implements Listener {
 
         for (UUID uuid : new UUID[]{duel.getPlayer1(), duel.getPlayer2()}) {
             activeDuels.remove(uuid);
+            castingLocked.remove(uuid);
             Player player = Bukkit.getPlayer(uuid);
             if (player == null || !player.isOnline()) continue;
+
+            player.setInvulnerable(false);
+            if (wizardModelManager != null) {
+                wizardModelManager.clear(player, DUEL_MODEL_SLOT);
+            }
 
             PlayerSnapshot snapshot = duel.getSnapshot(uuid);
             if (snapshot != null) {
@@ -284,7 +409,37 @@ public class DuelManager implements Listener {
             }
         }
 
+        // BetterModel hides the real player (and now their equipment) at the packet level
+        // while a duel model is active; despawning the tracker is supposed to undo that,
+        // but any packet that slipped through around the cross-world teleport would leave a
+        // player half-invisible in the lobby. A hide/show cycle per viewer forces the
+        // server to fully destroy and re-spawn each duelist for everyone, guaranteeing they
+        // render normally again. Run a tick later so it happens after the teleports settle.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (UUID uuid : new UUID[]{duel.getPlayer1(), duel.getPlayer2()}) {
+                Player player = Bukkit.getPlayer(uuid);
+                if (player == null || !player.isOnline()) continue;
+                for (Player viewer : Bukkit.getOnlinePlayers()) {
+                    if (viewer.equals(player)) continue;
+                    viewer.hidePlayer(plugin, player);
+                    viewer.showPlayer(plugin, player);
+                }
+            }
+        });
+
         duel.getArena().setInUse(false);
+        for (Consumer<Duel> listener : duelEndListeners) {
+            listener.accept(duel);
+        }
+
+        if (winnerId != null) {
+            UUID loserId = duel.getOpponent(winnerId);
+            if (loserId != null) {
+                for (BiConsumer<UUID, UUID> listener : duelResultListeners) {
+                    listener.accept(winnerId, loserId);
+                }
+            }
+        }
     }
 
     /**

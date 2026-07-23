@@ -1,0 +1,36 @@
+# Serves a resource pack over HTTP and automatically prompts players to download it
+# when they join - the "would you like to download this?" flow other servers show.
+#
+# To use this: build resourcepack/ (in the plugin's project source) into a zip and place
+# it at plugins/Magic/resourcepack.zip. See resourcepack/README.md for how to build it.
+# Nothing happens if that file isn't present, even with enabled: true.
+resource-pack:
+  enabled: false
+  # Address other players can actually reach this server at. 'localhost' only works if
+  # the client and server run on the exact same machine - for a second device, or anyone
+  # not on this PC, this must be your LAN IP (e.g. 192.168.x.x) or public IP/domain.
+  host: localhost
+  port: 25566
+  # If true, players who decline the prompt (or whose client fails to load the pack) get
+  # disconnected instead of just joining without it.
+  force: false
+  prompt: "This server uses a custom resource pack for spell staff models."
+
+# Any player standing in this world gets their inventory forced empty (checked on join and
+# whenever they enter this world, including teleporting back here after a duel).
+lobby:
+  world: lobby
+
+# How long players wait between daily chests. Change it in-game with /dailytime (e.g.
+# /dailytime 30s while testing, /dailytime 1d for release) - that writes back here.
+# Claim times themselves are NOT saved, so a server restart always gives everyone a
+# fresh chest.
+daily-chest:
+  cooldown-seconds: 86400
+
+# Logos spawnable with /logo <name> [size] - each needs logo_<name>.png plus matching
+# model/item json in the resource pack (assets/magic/...). aspect = texture width/height,
+# used so non-square logos aren't squished when scaled.
+logos:
+  minecraft:
+    aspect: 1.0
